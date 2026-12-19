@@ -108,10 +108,44 @@ import Testing
         try #require(place.git(["config", "core.fsmonitor", "touch '\(proof)'"], in: path))
         _ = GitReader.read(path)
         #expect(!place.exists(proof))
-        for key in ["filter.x.clean", "protocol.ext.allow", "remote.origin.promisor", "remote.origin.uploadpack", "extensions.partialClone", "core.sshCommand"] {
-            #expect(GitReader.namesAProgram("local\t" + key), "\(key)")
+    }
+
+    @Test func onlyKnownSettingsAreAccepted() {
+        for key in ["filter.x.clean", "filter.\u{301}x.clean", "lfs.extension.x.clean", "protocol.ext.allow", "remote.origin.promisor",
+                    "remote.origin.uploadpack", "remote.origin.vcs", "extensions.partialclone", "core.sshcommand", "core.worktree",
+                    "include.path", "includeif.x.path", "made.up", "nodots", "\u{301}core.bare"] {
+            #expect(!GitReader.onlyHarmless("local\0" + key + "\0"), "\(key)")
+            #expect(!GitReader.onlyHarmless("worktree\0" + key + "\0"), "\(key)")
         }
-        #expect(!GitReader.namesAProgram("global\tfilter.lfs.clean\nlocal\tremote.origin.url"))
+        #expect(GitReader.onlyHarmless("global\0filter.lfs.clean\0local\0remote.my.fork.url\0local\0branch.a/b.merge\0local\0core.bare\0"))
+        #expect(!GitReader.onlyHarmless("local\0"))
+        let environment = GitReader.lockedDown(["GIT_DIR": "/elsewhere", "PATH": "/bin"])
+        #expect(environment["GIT_DIR"] == nil && environment["PATH"] == "/bin" && environment["GIT_ALLOW_PROTOCOL"] == "none")
+    }
+
+    @Test func repositoriesCannotHide() throws {
+        // In a folder that sounds like build output.
+        let outer = try place.folder("outer", files: ["a.txt": "1", "dist/mine/b.txt": "1", ".gitignore": "dist\n"])
+        try #require(place.git(["init", "-q"], in: outer))
+        try #require(place.git(["add", "."], in: outer))
+        try #require(place.git(["commit", "-qm", "one"], in: outer))
+        #expect(Inventory.look(at: outer).git?.uncommittedFiles == 0)
+        try #require(place.git(["init", "-q"], in: outer + "/dist/mine"))
+        #expect(Inventory.look(at: outer).git?.uncommittedFiles == 1)
+        // Damaged: Git would answer for the clean repository around it.
+        try FileManager.default.removeItem(atPath: outer + "/dist/mine/.git/HEAD")
+        #expect(Inventory.look(at: outer).git?.unreadable == true)
+        // Behind a link, whole or broken.
+        for (name, target) in [("linked", outer + "/.git"), ("dangling", "/nowhere/.git")] {
+            let path = try place.folder(name)
+            try FileManager.default.createSymbolicLink(atPath: path + "/.git", withDestinationPath: target)
+            #expect(GitReader.read(path)?.sharesRepository == true, "\(name)")
+            let shelf = try place.folder(name + "-shelf", files: ["in/a.txt": "1"])
+            try FileManager.default.createSymbolicLink(atPath: shelf + "/in/.git", withDestinationPath: target)
+            #expect(Inventory.look(at: shelf).git?.sharesRepository == true, "\(name)")
+        }
+        #expect(Inventory.isPackageCheckout("/x/app/.build/checkouts/swift-log"))
+        #expect(!Inventory.isPackageCheckout("/x/app/build/checkouts/mine"))
     }
 
     @Test func unsavedWorkInsideAPlainFolderCounts() throws {

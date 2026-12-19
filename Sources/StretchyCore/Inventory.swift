@@ -17,6 +17,12 @@ public enum Inventory {
         return [".pem", ".p12", ".p8", ".key", ".keystore", ".jks"].contains { lower.hasSuffix($0) }
     }
 
+    /// Swift's package manager keeps a clone of every dependency in `.build/checkouts`. Those are downloads, not work.
+    /// This is the only place a repository is passed over; "build" or "dist" can just as well hold a real one.
+    static func isPackageCheckout(_ path: String) -> Bool {
+        (path as NSString).deletingLastPathComponent.hasSuffix("/.build/checkouts")
+    }
+
     /// The direct child folders of each watched place. Links are left out: they point somewhere else.
     public static func candidates(in roots: [String]) -> [String] {
         roots.flatMap { root -> [String] in
@@ -44,14 +50,19 @@ public enum Inventory {
         }
         defer { fts_close(walk) }
         var rebuiltDepth: Int16? = nil      // set while inside a folder a tool can rebuild
+        var gitDepth: Int16? = nil          // set while inside a .git folder, whose insides are Git's own business
 
         while let entry = fts_read(walk) {
-            if rebuiltDepth == nil, entry.pointee.fts_level > 1, [FTS_D, FTS_F].contains(Int32(entry.pointee.fts_info)),
-               String(cString: fts_name(entry)) == ".git" {
-                nested.append((String(cString: entry.pointee.fts_path) as NSString).deletingLastPathComponent)
-            }
             let kind = Int32(entry.pointee.fts_info)
             let level = Int16(entry.pointee.fts_level)
+            if String(cString: fts_name(entry)).lowercased() == ".git" {
+                if kind == FTS_DP { if gitDepth == level { gitDepth = nil } }
+                else if gitDepth == nil {
+                    let holder = (String(cString: entry.pointee.fts_path) as NSString).deletingLastPathComponent
+                    if level > 1, !isPackageCheckout(holder) { nested.append(holder) }
+                    if kind == FTS_D { gitDepth = level }
+                }
+            }
             switch kind {
             case FTS_DNR, FTS_ERR, FTS_NS:
                 facts.incomplete = true

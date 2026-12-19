@@ -5,15 +5,12 @@ import Foundation
 enum Tool {
     struct Output { var status: Int32; var text: String }
 
-    static func run(_ program: String, _ arguments: [String], timeout: TimeInterval = 60) -> Output? {
+    static func run(_ program: String, _ arguments: [String], timeout: TimeInterval = 60,
+                    environment: [String: String]? = nil) -> Output? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: program)
         process.arguments = arguments
-        var environment = ProcessInfo.processInfo.environment
-        environment["GIT_OPTIONAL_LOCKS"] = "0"     // looking must never write to someone's repository
-        environment["GIT_TERMINAL_PROMPT"] = "0"
-        environment["GIT_NO_LAZY_FETCH"] = "1"      // nor may it download anything,
-        environment["GIT_ALLOW_PROTOCOL"] = "none"  // whatever the repository's own settings allow
+        var environment = environment ?? ProcessInfo.processInfo.environment
         environment["LC_ALL"] = "C"
         process.environment = environment
         let pipe = Pipe()
