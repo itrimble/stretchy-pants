@@ -104,10 +104,7 @@ public struct Mover: Sendable {
         try pause(.removed)
         trip.state = .stowed
         trip.updated = Date()
-        if let freeBefore, let after = Surroundings.freeBytes(at: (trip.original as NSString).deletingLastPathComponent) {
-            // Something else can fill the disk during the removal. Then there's no honest figure to give.
-            trip.gained = after > freeBefore ? after - freeBefore : nil
-        }
+        trip.gained = Surroundings.gained(from: freeBefore, to: Surroundings.freeBytes(at: (trip.original as NSString).deletingLastPathComponent))
         try ledger.write(trip)
         return trip
     }

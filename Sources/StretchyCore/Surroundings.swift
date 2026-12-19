@@ -9,6 +9,12 @@ public enum Surroundings {
         return Int64(info.f_bavail) * Int64(info.f_bsize)
     }
 
+    /// Something else can fill the disk during a removal. Then there's no honest figure to give.
+    static func gained(from before: Int64?, to after: Int64?) -> Int64? {
+        guard let before, let after, after > before else { return nil }
+        return after - before
+    }
+
     public static func totalBytes(at path: String) -> Int64? {
         var info = statfs()
         guard statfs(path, &info) == 0 else { return nil }

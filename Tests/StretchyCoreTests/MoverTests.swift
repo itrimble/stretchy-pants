@@ -28,6 +28,14 @@ private struct Plug: Error {}
         #expect(place.exists(trip.copy))
     }
 
+    @Test func spaceIsOnlyClaimedWhenItWentUp() {
+        #expect(Surroundings.gained(from: 100, to: 170) == 70)
+        #expect(Surroundings.gained(from: 100, to: 100) == nil)
+        #expect(Surroundings.gained(from: 100, to: 60) == nil)
+        #expect(Surroundings.gained(from: nil, to: 60) == nil)
+        #expect(Surroundings.gained(from: 100, to: nil) == nil)
+    }
+
     @Test func pullingTheDriveMidCopyLeavesTheOriginal() throws {
         let place = try Playground()
         let path = try place.folder("keeper")

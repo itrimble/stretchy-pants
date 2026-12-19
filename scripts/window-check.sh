@@ -34,6 +34,7 @@ on run argv
       if verb is "unfold" and theRole is "AXDisclosureTriangle" then set target to e
     end repeat
     if verb is "read" then return found
+    if verb is "bottom" then return ((item 2 of (get position of window 1)) + (item 2 of (get size of window 1))) as integer
     if verb is "listheight" then return 0
     if target is missing value then error "no " & wanted & " in:" & linefeed & found
     perform action "AXPress" of target
@@ -60,6 +61,7 @@ until_shows() {
   done
   stop "never showed: $1"
 }
+until_gone() { for _ in $(seq 1 60); do ui read x 2>/dev/null | grep -q "$1" || return 0; sleep 0.5; done; stop "still shows: $1"; }
 snap() { screencapture -x -o -l "$(out/window-id)" "$shots/$1.png" || stop "no picture of $1"; }
 print_of() { (cd "$1" && { find . -type f -exec shasum -a 256 {} +; find . -mindepth 1 -exec stat -f '%Sp %m %z %N' {} +; } | sort | shasum); }
 
@@ -78,4 +80,21 @@ until_shows "Bring back space-llama"; snap 3-on-the-drive
 ui press "Bring back space-llama" || stop "couldn't press Bring back"
 until_shows "space-llama is back where it was"; snap 4-back
 [ "$(print_of "$code/space-llama")" = "$before" ] || stop "it came back different"; echo "PASS  Bring back, identical"
+
+ui press "Keep haunted-toaster" || stop "couldn't press Keep"
+until_gone "Keep haunted-toaster"; [ -d "$code/haunted-toaster" ] || stop "Keep lost the folder"
+pkill -x StretchyPants; while pgrep -x StretchyPants >/dev/null; do sleep 0.2; done
+
+# Far more projects than fit: the list has to stop growing and scroll.
+for n in 1 2 3 4 5 6 7 8; do
+  mkdir "$code/side-quest-$n"; head -c 60000000 /dev/urandom > "$code/side-quest-$n/data.bin"
+  touch -t "$(date -v-"$((60 + n))"d +%Y%m%d%H%M)" "$code/side-quest-$n/data.bin"
+done
+open "out/Stretchy Pants.app"
+until_shows "Move side-quest-1"; snap 5-long-list
+ui read x | grep -q "Keep haunted-toaster" && stop "it offered a project I said to keep"; echo "PASS  Keep, and it's remembered"
+tall=$(ui listheight x); bottom=$(ui bottom x); screen=$(osascript -e 'tell application "Finder" to get item 4 of (get bounds of window of desktop)')
+[ "${tall:-0}" -ge 200 ] && [ "$tall" -le 250 ] || stop "the long list is ${tall:-0} points tall, not 200 to 250"
+[ "${bottom:-99999}" -le "$screen" ] || stop "the window ends at $bottom on a screen $screen tall"
+echo "PASS  A long list scrolls ($tall points) and the window stays on screen ($bottom of $screen)"
 pkill -x StretchyPants
