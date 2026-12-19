@@ -5,6 +5,13 @@ import SwiftUI
     @State private var model = AppModel()
 
     var body: some Scene {
+        // Opening the app shows a window too: a crowded menu bar can hide the icon behind the notch.
+        Window("Stretchy Pants", id: "main") {
+            Panel(model: model).frame(width: 440).onAppear { NSApp.activate() }
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.presented)
+
         MenuBarExtra {
             Panel(model: model).frame(width: 400)
         } label: {

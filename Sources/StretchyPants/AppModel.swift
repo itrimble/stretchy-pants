@@ -86,7 +86,7 @@ import StretchyCore
         let result = await Task.detached { Result { try engine.restore(trip.id) } }.value
         busy = nil
         switch result {
-        case .success: note = "\(name) is back where it was."
+        case .success: note = "\(name) is back where it was. The copy is still on the drive."
         case .failure(let error): note = "\(name) is still on the drive. \(error)"
         }
         reload()
