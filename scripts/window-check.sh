@@ -1,0 +1,68 @@
+#!/bin/bash
+# Click through the real app with made-up projects, and keep pictures. Only for a virtual machine with a screen.
+# Build first: scripts/make-app.sh
+set -uo pipefail
+[ "$(sysctl -n kern.hv_vmm_present)" = 1 ] || { echo "This only runs inside a virtual machine."; exit 1; }
+cd "$(dirname "$0")/.."
+shots="$PWD/out/shots"; code="$HOME/Code"; mkdir -p "$shots"
+cat > out/ui.applescript <<'A'
+on run argv
+  set {verb, wanted} to {item 1 of argv, item 2 of argv}
+  tell application "System Events" to tell process "StretchyPants"
+    set found to ""
+    set target to missing value
+    repeat with e in (entire contents of window 1)
+      set bits to {}
+      set kind to ""
+      try
+        set kind to role of e
+      end try
+      try
+        set end of bits to (name of e) as text
+      end try
+      try
+        set end of bits to (description of e) as text
+      end try
+      try
+        set end of bits to (value of e) as text
+      end try
+      set AppleScript's text item delimiters to " / "
+      set found to found & kind & ": " & (bits as text) & linefeed
+      if verb is "press" and target is missing value and kind is "AXButton" and bits contains wanted then set target to contents of e
+      if verb is "unfold" and kind is "AXDisclosureTriangle" then set target to contents of e
+    end repeat
+    if verb is "read" then return found
+    if target is missing value then error "no " & wanted & " in:" & linefeed & found
+    perform action "AXPress" of target
+  end tell
+end run
+A
+cat > out/window-id.swift <<'S'
+import CoreGraphics
+let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+for w in all where w["kCGWindowLayer"] as? Int == 0 {
+    if let owner = w["kCGWindowOwnerName"] as? String, ["Stretchy Pants", "StretchyPants"].contains(owner), let id = w["kCGWindowNumber"] { print(id); break }
+}
+S
+swiftc -o out/window-id out/window-id.swift
+ui() { osascript out/ui.applescript "$@"; }
+stop() { echo "FAIL  $1"; ui read x; screencapture -x "$shots/failed.png"; exit 1; }
+until_shows() { for _ in $(seq 1 120); do ui read x 2>/dev/null | grep -q "$1" && return; sleep 0.5; done; stop "never showed: $1"; }
+snap() { screencapture -x -o -l "$(out/window-id)" "$shots/$1.png" || stop "no picture of $1"; }
+print_of() { (cd "$1" && { find . -type f -exec shasum -a 256 {} +; find . -mindepth 1 -exec stat -f '%Sp %m %z %N' {} +; } | sort | shasum); }
+
+bash scripts/dummy-data.sh
+free=$(df -k "$HOME" | tail -1 | awk '{print int($4 * 1024 / 1e9)}')
+out/stretchy setup --watch "$code" --to "/Volumes/Big Drive" --floor $((free + 1)) --target $((free + 2))
+before=$(print_of "$code/space-llama")
+open "out/Stretchy Pants.app"
+until_shows "Could go to the drive"; snap 1-suggestions
+ui press Move || stop "couldn't press Move"
+until_shows "space-llama is on the drive"; snap 2-moved
+[ ! -e "$code/space-llama" ] || stop "the original is still there"; echo "PASS  Move"
+ui unfold x || stop "couldn't open the list"
+until_shows "Bring back"; snap 3-on-the-drive
+ui press "Bring back" || stop "couldn't press Bring back"
+until_shows "space-llama is back where it was"; snap 4-back
+[ "$(print_of "$code/space-llama")" = "$before" ] || stop "it came back different"; echo "PASS  Bring back, identical"
+pkill -x StretchyPants
