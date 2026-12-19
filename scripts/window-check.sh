@@ -8,38 +8,33 @@ shots="$PWD/out/shots"; code="$HOME/Code"; mkdir -p "$shots"
 cat > out/ui.applescript <<'A'
 on run argv
   set {verb, wanted} to {item 1 of argv, item 2 of argv}
+  set AppleScript's text item delimiters to " / "
   tell application "System Events" to tell process "StretchyPants"
     set found to ""
     set target to missing value
-    repeat with e in (entire contents of window 1)
+    set parts to entire contents of window 1
+    repeat with i from 1 to count of parts
+      set e to item i of parts
       set bits to {}
-      set theRole to ""
+      set theRole to "unreadable"
       try
-        set theRole to role of e
+        set theRole to (value of attribute "AXRole" of e) as text
+      on error why
+        set end of bits to why
       end try
-      try
-        set end of bits to (name of e) as text
-      end try
-      try
-        set end of bits to (description of e) as text
-      end try
-      try
-        set end of bits to (value of e) as text
-      end try
-      set AppleScript's text item delimiters to " / "
-      set found to found & theRole & ": " & (bits as text) & linefeed
-      if verb is "press" and target is missing value and theRole is "AXButton" and bits contains wanted then set target to contents of e
-      if verb is "unfold" and theRole is "AXDisclosureTriangle" then set target to contents of e
-    end repeat
-    if verb is "read" then return found
-    if verb is "listheight" then
-      repeat with e in (entire contents of window 1)
+      repeat with label in {"AXTitle", "AXDescription", "AXValue"}
         try
-          if role of e is "AXScrollArea" then return (item 2 of (get size of e)) as integer
+          set v to value of attribute (label as text) of e
+          if v is not missing value then set end of bits to v as text
         end try
       end repeat
-      return 0
-    end if
+      set found to found & theRole & ": " & (bits as text) & linefeed
+      if verb is "listheight" and theRole is "AXScrollArea" then return (item 2 of (get size of e)) as integer
+      if verb is "press" and target is missing value and theRole is "AXButton" and bits contains wanted then set target to e
+      if verb is "unfold" and theRole is "AXDisclosureTriangle" then set target to e
+    end repeat
+    if verb is "read" then return found
+    if verb is "listheight" then return 0
     if target is missing value then error "no " & wanted & " in:" & linefeed & found
     perform action "AXPress" of target
   end tell

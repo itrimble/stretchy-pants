@@ -11,6 +11,7 @@ import SwiftUI
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.presented)
+        .defaultPosition(.top)      // it grows downwards as projects are listed
 
         MenuBarExtra {
             Panel(model: model).frame(width: 400)
