@@ -22,7 +22,7 @@ on run argv
       on error why
         set end of bits to why
       end try
-      repeat with label in {"AXTitle", "AXDescription", "AXValue"}
+      repeat with label in {"AXTitle", "AXDescription", "AXValue", "AXIdentifier"}
         try
           set v to value of attribute (label as text) of e
           if v is not missing value then set end of bits to v as text
@@ -70,12 +70,12 @@ before=$(print_of "$code/space-llama")
 open "out/Stretchy Pants.app"
 until_shows "Could go to the drive"; snap 1-suggestions
 tall=$(ui listheight x); [ "${tall:-0}" -ge 50 ] || stop "the list of projects is only ${tall:-0} points tall"; echo "PASS  The list can be seen"
-ui press Move || stop "couldn't press Move"
+ui press "Move space-llama" || stop "couldn't press Move"
 until_shows "space-llama is on the drive"; snap 2-moved
 [ ! -e "$code/space-llama" ] || stop "the original is still there"; echo "PASS  Move"
 ui unfold x || stop "couldn't open the list"
-until_shows "Bring back"; snap 3-on-the-drive
-ui press "Bring back" || stop "couldn't press Bring back"
+until_shows "Bring back space-llama"; snap 3-on-the-drive
+ui press "Bring back space-llama" || stop "couldn't press Bring back"
 until_shows "space-llama is back where it was"; snap 4-back
 [ "$(print_of "$code/space-llama")" = "$before" ] || stop "it came back different"; echo "PASS  Bring back, identical"
 pkill -x StretchyPants

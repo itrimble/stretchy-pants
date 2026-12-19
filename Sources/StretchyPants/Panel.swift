@@ -76,10 +76,12 @@ struct Panel: View {
             DisclosureGroup("On the drive (\(model.stowed.count))", isExpanded: $showStowed) {
                 ForEach(model.stowed) { trip in
                     HStack {
-                        Text(URL(fileURLWithPath: trip.original).lastPathComponent)
+                        let name = URL(fileURLWithPath: trip.original).lastPathComponent
+                        Text(name)
                         Spacer()
                         Text(AppModel.size(trip.bytes)).font(.caption).opacity(0.85)
                         Button("Bring back") { Task { await model.restore(trip) } }.disabled(model.busy != nil)
+                            .named("Bring back \(name)")
                     }
                 }
             }
@@ -96,7 +98,8 @@ struct Panel: View {
             Spacer()
             VStack {
                 Button("Move") { Task { await model.stow(item) } }.buttonStyle(.borderedProminent).foregroundStyle(Brand.navy)
-                Button("Keep") { model.pin(item.facts.path) }
+                    .named("Move \(item.facts.name)")
+                Button("Keep") { model.pin(item.facts.path) }.named("Keep \(item.facts.name)")
             }.disabled(model.busy != nil)
         }
         .accessibilityElement(children: .contain)
@@ -117,6 +120,9 @@ struct Panel: View {
 }
 
 private extension View {
+    /// VoiceOver reads this, so four buttons in a row aren't all just "Move". The window check finds buttons by it too.
+    func named(_ name: String) -> some View { accessibilityLabel(name).accessibilityIdentifier(name) }
+
     /// The window takes its size from its content, and a scroll view left alone there shrinks to nothing.
     func asTallAsNeeded(upTo limit: CGFloat) -> some View { frame(maxHeight: limit).fixedSize(horizontal: false, vertical: true) }
 }
