@@ -36,6 +36,19 @@ private struct Plug: Error {}
         #expect(Surroundings.gained(from: 100, to: nil) == nil)
     }
 
+    @Test func aFolderYouAskedForStaysAWhile() throws {
+        let place = try Playground()
+        let path = try place.folder("old-game")
+        let engine = Engine(settings: place.settings(), ledger: place.ledger, home: place.root + "/home", decider: RuleDecider(),
+                            openFiles: { _ in false }, syncRoots: { [] })
+        #expect(!engine.rules.refusals(for: engine.look(at: path, broughtBack: engine.broughtBack())).contains(.recentlyUsed))
+        let trip = try engine.stow(path, reason: "test")
+        _ = try engine.restore(trip.id)
+        #expect(engine.rules.refusals(for: engine.look(at: path, broughtBack: engine.broughtBack())).contains(.recentlyUsed))
+        #expect(throws: MoveError.self) { try engine.stow(path, reason: "test") }
+        #expect(place.exists(path))
+    }
+
     @Test func pullingTheDriveMidCopyLeavesTheOriginal() throws {
         let place = try Playground()
         let path = try place.folder("keeper")

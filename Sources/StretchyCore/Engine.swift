@@ -28,9 +28,23 @@ public struct Engine: Sendable {
                     destinationIsEncrypted: settings.destination.map(Surroundings.isEncrypted) ?? false)
     }
 
+    /// When each folder was last brought back.
+    func broughtBack() -> [String: Date] {
+        let trips = (try? ledger.read().trips) ?? []
+        return Dictionary(trips.filter { $0.state == .restored }.map { (SafetyRules.real($0.original), $0.updated) }, uniquingKeysWith: max)
+    }
+
+    /// Bringing a folder back restores its old dates too. Asking for it counts as using it, or it would go straight out again.
+    func look(at path: String, broughtBack: [String: Date]) -> FolderFacts {
+        var facts = Inventory.look(at: path)
+        if let last = facts.lastChange, let back = broughtBack[SafetyRules.real(path)] { facts.lastChange = max(last, back) }
+        return facts
+    }
+
     public func plan(whenRoomy: Bool = false) async -> Plan {
         let free = Surroundings.freeBytes(at: settings.watchedRoots.first ?? home) ?? 0
-        let folders = Inventory.candidates(in: settings.watchedRoots).map(Inventory.look(at:))
+        let back = broughtBack()
+        let folders = Inventory.candidates(in: settings.watchedRoots).map { look(at: $0, broughtBack: back) }
         return await Planner(settings: settings, rules: rules, decider: decider).plan(folders, freeBytes: free, whenRoomy: whenRoomy)
     }
 
@@ -38,7 +52,7 @@ public struct Engine: Sendable {
     public func stow(_ path: String, reason: String) throws -> Trip {
         guard let destination = settings.destination, FileManager.default.fileExists(atPath: destination) else { throw MoveError.driveMissing }
         return try Mover(ledger: ledger).stow(path, to: destination, reason: reason) { [self] in
-            var found = rules.refusals(for: Inventory.look(at: path))
+            var found = rules.refusals(for: look(at: path, broughtBack: broughtBack()))
             switch openFiles(path) {
             case .some(true): found.append(.openFiles)
             case .none: found.append(.openFilesUnknown)

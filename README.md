@@ -43,7 +43,7 @@ These rules are ordinary code, and no answer from the model gets past them. A fo
 - it syncs with another computer, because moving it would delete it there too
 - it shares a Git repository with another folder
 - it holds keys or passwords and the drive isn't encrypted
-- you pinned it, or you used it in the last two weeks
+- you pinned it, or you used it or brought it back in the last two weeks
 - any of those checks couldn't be completed, or its Git settings include something unfamiliar
 
 ## What it won't do

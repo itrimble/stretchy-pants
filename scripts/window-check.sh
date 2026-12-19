@@ -93,6 +93,7 @@ done
 open "out/Stretchy Pants.app"
 until_shows "Move side-quest-1"; snap 5-long-list
 ui read x | grep -q "Keep haunted-toaster" && stop "it offered a project I said to keep"; echo "PASS  Keep, and it's remembered"
+ui read x | grep -q "Move space-llama" && stop "it offered a project I had just brought back"; echo "PASS  A project brought back stays"
 tall=$(ui listheight x); bottom=$(ui bottom x); screen=$(osascript -e 'tell application "Finder" to get item 4 of (get bounds of window of desktop)')
 [ "${tall:-0}" -ge 200 ] && [ "$tall" -le 250 ] || stop "the long list is ${tall:-0} points tall, not 200 to 250"
 [ "${bottom:-99999}" -le "$screen" ] || stop "the window ends at $bottom on a screen $screen tall"
