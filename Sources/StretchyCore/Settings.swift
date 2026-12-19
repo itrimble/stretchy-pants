@@ -28,7 +28,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public struct ModelSettings: Codable, Sendable, Equatable {
         /// Only ever this computer: see `ModelDecider.init`.
         public var url: String = "http://127.0.0.1:30017"
-        public var enabled: Bool = true
+        /// Off: on real project histories the model picked no better than `RuleDecider`.
+        public var enabled: Bool = false
         public init() {}
     }
 

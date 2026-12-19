@@ -11,14 +11,29 @@ Stretchy Pants is a Mac menu bar app for people who don't have time for any of t
 ## How it's meant to work
 
 1. **It looks.** Every 15 minutes it checks your free space. If there's enough, it does nothing.
-2. **It picks.** A small AI model running on your own Mac judges which projects you're finished with for now. It sees names, sizes and dates, never what's in your files.
+2. **It picks.** It looks for projects nobody has touched in a month, and tells you why it chose each one.
 3. **It asks.** You approve each move, until you decide to let it work alone.
 4. **It moves carefully.** It copies the folder, compares every file with the original, writes down what it did, and only then removes the original.
 5. **It brings things back** to where they were, checked the same way.
 
-## What the AI can't do
+## Where's the AI?
 
-The model answers one question: keep, or move? It can't run commands, choose a destination or delete anything. These rules are ordinary code, and no answer from the model gets past them. A folder stays put if:
+It's built, and it's switched off, because it hasn't earned its place yet.
+
+The idea was a small model on your own Mac judging which projects you're finished with for now. So it got a test: 270 moments from real project histories, where what happened in the next month was already known. The model was [T-Decision-1 9B](https://huggingface.co/t-tech/T-Decision-1-9B), in a compressed version.
+
+| | Ranking score (1 is perfect, 0.5 is a coin toss) |
+|---|---|
+| "How long since anyone touched it?" | 0.849 |
+| The AI model | 0.860 |
+
+That gap is too small to mean anything, and the model needs about 7 GB of memory. One plain question does the job about as well. It's one person's projects, so your results could differ. The model stays in the code as an option, and it becomes the default when one clearly wins.
+
+If you do switch it on, it sees names, sizes and dates, never what's in your files. It answers one question, keep or move. It can't run commands, choose a destination or delete anything.
+
+## What always stays put
+
+These rules are ordinary code, and no answer from the model gets past them. A folder stays put if:
 
 - something has a file open in it
 - it has changes you haven't committed, or commits that exist nowhere else
@@ -26,7 +41,7 @@ The model answers one question: keep, or move? It can't run commands, choose a d
 - it shares a Git repository with another folder
 - it holds keys or passwords and the drive isn't encrypted
 - you pinned it, or you used it in the last two weeks
-- any of those checks couldn't be completed
+- any of those checks couldn't be completed, or its Git settings include something unfamiliar
 
 ## What it won't do
 

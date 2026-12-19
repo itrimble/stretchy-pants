@@ -66,6 +66,7 @@ private struct Broken: Decider {
             #expect(throws: ModelError.notLocal) { try ModelDecider(url: url) }
         }
         #expect(throws: Never.self) { try ModelDecider(url: "http://127.0.0.1:30017") }
+        #expect(!Settings().model.enabled, "the model has not beaten the plain rule yet")
     }
 
     @Test func aFolderNameCannotBreakOutOfThePrompt() {

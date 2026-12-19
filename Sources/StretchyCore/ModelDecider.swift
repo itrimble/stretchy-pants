@@ -9,14 +9,15 @@ public struct ModelDecider: Decider {
     let session: URLSession
     /// Below this the model is guessing, and a guess is not a reason to move someone's work.
     public var minimumConfidence: Double
-    /// How much of the model's weight must land on the options. Less means the server isn't running the
-    /// model properly, and its answers can't be trusted.
+    /// How much of the model's weight must land on the two letters. Often it is little (half of real questions
+    /// gave less than 0.23, the lowest 0.02) and the order it put folders in still held up. Next to nothing
+    /// means something other than this model is answering.
     public var minimumLabelMass: Double
 
     /// Token ids for the answer letters A and B in T-Decision's label map.
     static let labels = [32, 33]
 
-    public init(url: String, minimumConfidence: Double = 0.65, minimumLabelMass: Double = 0.9, session: URLSession? = nil) throws {
+    public init(url: String, minimumConfidence: Double = 0.65, minimumLabelMass: Double = 0.01, session: URLSession? = nil) throws {
         guard let base = URL(string: url), base.scheme == "http", ["127.0.0.1", "localhost", "[::1]", "::1"].contains(base.host() ?? "") else {
             throw ModelError.notLocal
         }
