@@ -108,7 +108,9 @@ import Testing
         try #require(place.git(["config", "core.fsmonitor", "touch '\(proof)'"], in: path))
         _ = GitReader.read(path)
         #expect(!place.exists(proof))
-        #expect(GitReader.namesAProgram("local\tfilter.x.clean"))
+        for key in ["filter.x.clean", "protocol.ext.allow", "remote.origin.promisor", "remote.origin.uploadpack", "extensions.partialClone", "core.sshCommand"] {
+            #expect(GitReader.namesAProgram("local\t" + key), "\(key)")
+        }
         #expect(!GitReader.namesAProgram("global\tfilter.lfs.clean\nlocal\tremote.origin.url"))
     }
 

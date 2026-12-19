@@ -73,7 +73,9 @@ public enum GitReader {
             let parts = line.split(separator: "\t", maxSplits: 1).map { $0.lowercased() }
             guard parts.count == 2 else { return true }
             guard parts[0] == "local" || parts[0] == "worktree" else { return false }
-            return ["filter.", "gpg.", "credential."].contains { parts[1].hasPrefix($0) }
+            return ["filter.", "gpg.", "credential.", "protocol."].contains { parts[1].hasPrefix($0) }
+                || (parts[1].hasPrefix("remote.") && [".promisor", ".partialclonefilter", ".uploadpack", ".vcs"].contains { parts[1].hasSuffix($0) })
+                || parts[1] == "extensions.partialclone"
                 || ["core.sshcommand", "core.gitproxy", "core.alternaterefscommand", "core.fsmonitor", "core.askpass"].contains(parts[1])
         }
     }
