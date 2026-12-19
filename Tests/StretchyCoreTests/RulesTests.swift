@@ -92,6 +92,35 @@ import Testing
         #expect(GitReader.read(try place.folder("plain")) == nil)
     }
 
+    @Test func lookingAtARepositoryNeverRunsItsPrograms() throws {
+        let path = try place.folder("trap")
+        let proof = place.root + "/it-ran"
+        try #require(place.git(["init", "-q"], in: path))
+        try Data("* filter=trap\n".utf8).write(to: URL(fileURLWithPath: path + "/.gitattributes"))
+        try #require(place.git(["add", "."], in: path))
+        try #require(place.git(["commit", "-qm", "one"], in: path))
+        try #require(place.git(["config", "filter.trap.clean", "touch '\(proof)'; cat"], in: path))
+        try Data("print(2)".utf8).write(to: URL(fileURLWithPath: path + "/main.swift"))      // same size: Git must read it to know
+        #expect(GitReader.read(path)?.unreadable == true)
+        #expect(!place.exists(proof))
+
+        try #require(place.git(["config", "--unset", "filter.trap.clean"], in: path))
+        try #require(place.git(["config", "core.fsmonitor", "touch '\(proof)'"], in: path))
+        _ = GitReader.read(path)
+        #expect(!place.exists(proof))
+        #expect(GitReader.namesAProgram("local\tfilter.x.clean"))
+        #expect(!GitReader.namesAProgram("global\tfilter.lfs.clean\nlocal\tremote.origin.url"))
+    }
+
+    @Test func secretsAreNoticedEverywhere() throws {
+        let inBuild = try place.folder("in-build", files: ["main.swift": "1", "dist/.env": "KEY=1"])
+        #expect(Inventory.look(at: inBuild).hasSecrets)
+        let linked = try place.folder("linked", files: ["a.txt": "KEY=1"])
+        try FileManager.default.linkItem(atPath: linked + "/a.txt", toPath: linked + "/z.pem")
+        #expect(Inventory.look(at: linked).hasSecrets)
+        #expect(!Inventory.looksSecret("cacert.pem"))
+    }
+
     @Test func buildOutputDoesNotCountAsWork() throws {
         let path = try place.folder("built", daysOld: 90)
         try FileManager.default.createDirectory(atPath: path + "/node_modules/x", withIntermediateDirectories: true)

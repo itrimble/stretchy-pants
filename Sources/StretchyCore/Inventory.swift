@@ -11,6 +11,7 @@ public enum Inventory {
 
     static func looksSecret(_ name: String) -> Bool {
         let lower = name.lowercased()
+        if ["cacert.pem", "ca-bundle.pem"].contains(lower) { return false }     // public certificates many packages ship
         if lower == ".env" || (lower.hasPrefix(".env.") && !lower.hasSuffix(".example") && !lower.hasSuffix(".sample")) { return true }
         if ["id_rsa", "id_ed25519", "id_ecdsa", "credentials.json", ".netrc"].contains(lower) { return true }
         return [".pem", ".p12", ".p8", ".key", ".keystore", ".jks"].contains { lower.hasSuffix($0) }
@@ -55,14 +56,13 @@ public enum Inventory {
                 if rebuiltDepth == level { rebuiltDepth = nil }
             case FTS_F, FTS_SL, FTS_SLNONE, FTS_DEFAULT:
                 guard let info = entry.pointee.fts_statp?.pointee else { facts.incomplete = true; continue }
+                let name = String(cString: fts_name(entry))
+                // Every name is checked, build output and second names of one file included.
+                if looksSecret(name) { facts.hasSecrets = true }
                 if info.st_nlink > 1, !seenLinks.insert(info.st_ino).inserted { continue }
                 facts.fileCount += 1
                 facts.allocatedBytes += Int64(info.st_blocks) * 512
-                let name = String(cString: fts_name(entry))
-                if rebuiltDepth == nil {
-                    if name != ".DS_Store" { newest = max(newest, info.st_mtimespec.tv_sec) }
-                    if looksSecret(name) { facts.hasSecrets = true }
-                }
+                if rebuiltDepth == nil, name != ".DS_Store" { newest = max(newest, info.st_mtimespec.tv_sec) }
                 if kind == FTS_F {
                     if let bytes = PrivateSize.bytes(ofFileAt: String(cString: entry.pointee.fts_path)) { privateTotal += bytes }
                     else { privateKnown = false }

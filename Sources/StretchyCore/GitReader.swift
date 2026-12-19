@@ -17,14 +17,18 @@ public enum GitReader {
         guard isDirectory.boolValue else { return GitFacts(sharesRepository: true) }
         guard let git else { return GitFacts(unreadable: true) }
 
-        // A repository can name programs for Git to run (fsmonitor, hooks). Looking must not start them.
-        let safe = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", path]
+        // A repository's own settings can name programs for Git to run, and someone else may have written them.
+        // The known ones are switched off here; a repository that sets anything else of the kind is not read.
+        let off = ["core.fsmonitor=false", "core.hooksPath=/dev/null", "log.showSignature=false", "protocol.allow=never",
+                   "gpg.program=/usr/bin/false", "gpg.ssh.program=/usr/bin/false", "gpg.x509.program=/usr/bin/false"]
+        let safe = off.flatMap { ["-c", $0] } + ["-C", path]
         func ask(_ arguments: [String]) -> String? {
             guard let output = Tool.run(git, safe + arguments), output.status == 0 else { return nil }
             return output.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         var facts = GitFacts()
-        guard let status = ask(["status", "--porcelain", "--untracked-files=normal"]),
+        guard let names = ask(["config", "--list", "--name-only", "--show-scope"]), !namesAProgram(names),
+              let status = ask(["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"]),
               let remotes = ask(["remote"]),
               let worktrees = ask(["worktree", "list", "--porcelain"]),
               let stashes = ask(["stash", "list"])
@@ -36,7 +40,7 @@ public enum GitReader {
             || FileManager.default.fileExists(atPath: dotGit + "/objects/info/alternates")
 
         // An empty repository has no commits to ask about; that is not an error.
-        if let newest = ask(["log", "--all", "-1", "--format=%ct"]), let seconds = TimeInterval(newest) {
+        if let newest = ask(["log", "--no-show-signature", "--all", "-1", "--format=%ct"]), let seconds = TimeInterval(newest) {
             facts.lastCommit = Date(timeIntervalSince1970: seconds)
             guard let recent = ask(["rev-list", "--all", "--count", "--since=30.days"]).flatMap({ Int($0) }),
                   let unpushed = ask(["rev-list", "--count", "--branches", "--tags", "HEAD", "--not", "--remotes"]).flatMap({ Int($0) })
@@ -45,5 +49,16 @@ public enum GitReader {
             facts.unpushedCommits = unpushed
         }
         return facts
+    }
+
+    /// Lines look like `local<tab>filter.x.clean`. Settings from the person's own account are theirs to make.
+    static func namesAProgram(_ listing: String) -> Bool {
+        listing.split(separator: "\n").contains { line in
+            let parts = line.split(separator: "\t", maxSplits: 1).map { $0.lowercased() }
+            guard parts.count == 2 else { return true }
+            guard parts[0] == "local" || parts[0] == "worktree" else { return false }
+            return ["filter.", "gpg.", "credential."].contains { parts[1].hasPrefix($0) }
+                || ["core.sshcommand", "core.gitproxy", "core.alternaterefscommand", "core.fsmonitor", "core.askpass"].contains(parts[1])
+        }
     }
 }

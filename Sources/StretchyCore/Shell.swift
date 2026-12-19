@@ -12,6 +12,7 @@ enum Tool {
         var environment = ProcessInfo.processInfo.environment
         environment["GIT_OPTIONAL_LOCKS"] = "0"     // looking must never write to someone's repository
         environment["GIT_TERMINAL_PROMPT"] = "0"
+        environment["GIT_NO_LAZY_FETCH"] = "1"      // nor may it download anything
         environment["LC_ALL"] = "C"
         process.environment = environment
         let pipe = Pipe()

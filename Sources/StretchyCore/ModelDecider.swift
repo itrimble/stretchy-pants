@@ -53,8 +53,10 @@ public struct ModelDecider: Decider {
     /// A folder name is text a stranger may have chosen. It goes in as data, trimmed and with the model's
     /// control marks taken out, and the answer can still only be one of two letters.
     static func state(_ facts: FolderFacts, now: Date) -> String {
-        let name = String(facts.name.replacingOccurrences(of: "<|", with: "").replacingOccurrences(of: "|>", with: "")
-            .unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }.map(Character.init).prefix(80))
+        // Single characters, not whole marks: cutting "<|" out of "<<||" would leave a new one behind.
+        let name = String(String.UnicodeScalarView(facts.name.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) && !"<>|".unicodeScalars.contains($0)
+        }).prefix(80))
         var state: [String: Any] = ["folder": name, "size_gb": rounded(Double(facts.allocatedBytes) / 1e9)]
         if let changed = facts.lastChange { state["days_since_a_file_changed"] = rounded(now.timeIntervalSince(changed) / 86_400) }
         if let git = facts.git {

@@ -19,3 +19,9 @@ jobs:
       - run: swift --version
       - run: swift test
       - run: bash scripts/make-app.sh
+      - run: ditto -c -k --keepParent out "$RUNNER_TEMP/stretchy-pants.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stretchy-pants-unsigned
+          path: ${{ runner.temp }}/stretchy-pants.zip
+          retention-days: 7
