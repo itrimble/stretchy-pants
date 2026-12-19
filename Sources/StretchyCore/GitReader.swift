@@ -9,6 +9,22 @@ public enum GitReader {
         "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
     ])
 
+    /// The repository at `path` and any inside it, added together: work that exists nowhere else counts wherever it is.
+    static func read(_ path: String, nested: [String]) -> GitFacts? {
+        let all = ([path] + nested).compactMap(read)
+        guard var total = all.first else { return nil }
+        for one in all.dropFirst() {
+            total.lastCommit = [total.lastCommit, one.lastCommit].compactMap { $0 }.max()
+            total.commitsLast30Days += one.commitsLast30Days
+            total.uncommittedFiles += one.uncommittedFiles
+            total.unpushedCommits += one.unpushedCommits
+            total.hasRemote = total.hasRemote && one.hasRemote
+            total.sharesRepository = total.sharesRepository || one.sharesRepository
+            total.unreadable = total.unreadable || one.unreadable
+        }
+        return total
+    }
+
     /// `nil` means "not a repository". A repository that will not answer comes back `unreadable`.
     public static func read(_ path: String) -> GitFacts? {
         var isDirectory: ObjCBool = false
@@ -28,7 +44,7 @@ public enum GitReader {
         }
         var facts = GitFacts()
         guard let names = ask(["config", "--list", "--name-only", "--show-scope"]), !namesAProgram(names),
-              let status = ask(["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"]),
+              let status = ask(["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=all"]),
               let remotes = ask(["remote"]),
               let worktrees = ask(["worktree", "list", "--porcelain"]),
               let stashes = ask(["stash", "list"])

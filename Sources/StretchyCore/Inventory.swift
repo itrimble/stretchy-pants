@@ -34,6 +34,7 @@ public enum Inventory {
         var privateKnown = true
         var seenLinks = Set<UInt64>()
         var newest: time_t = 0
+        var nested: [String] = []       // repositories further down, submodules included
 
         var roots: [UnsafeMutablePointer<CChar>?] = [strdup(path), nil]
         defer { free(roots[0]) }
@@ -45,6 +46,10 @@ public enum Inventory {
         var rebuiltDepth: Int16? = nil      // set while inside a folder a tool can rebuild
 
         while let entry = fts_read(walk) {
+            if rebuiltDepth == nil, entry.pointee.fts_level > 1, [FTS_D, FTS_F].contains(Int32(entry.pointee.fts_info)),
+               String(cString: fts_name(entry)) == ".git" {
+                nested.append((String(cString: entry.pointee.fts_path) as NSString).deletingLastPathComponent)
+            }
             let kind = Int32(entry.pointee.fts_info)
             let level = Int16(entry.pointee.fts_level)
             switch kind {
@@ -72,7 +77,8 @@ public enum Inventory {
         }
         if newest > 0 { facts.lastChange = Date(timeIntervalSince1970: TimeInterval(newest)) }
         facts.privateBytes = privateKnown ? privateTotal : nil
-        facts.git = GitReader.read(path)
+        if nested.count > 25 { facts.incomplete = true }        // too many to vouch for
+        facts.git = GitReader.read(path, nested: Array(nested.prefix(25)))
         return facts
     }
 

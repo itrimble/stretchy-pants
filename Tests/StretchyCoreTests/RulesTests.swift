@@ -112,6 +112,18 @@ import Testing
         #expect(!GitReader.namesAProgram("global\tfilter.lfs.clean\nlocal\tremote.origin.url"))
     }
 
+    @Test func unsavedWorkInsideAPlainFolderCounts() throws {
+        let path = try place.folder("shelf", files: ["notes.txt": "1", "inner/a.txt": "1"])
+        #expect(Inventory.look(at: path).git == nil)
+        try #require(place.git(["init", "-q"], in: path + "/inner"))
+        let facts = Inventory.look(at: path)
+        #expect(facts.git?.uncommittedFiles == 1)
+        #expect(place.rules().refusals(for: facts).contains(.uncommitted))
+        // A submodule's .git is a file that points into its parent.
+        let module = try place.folder("parent", files: ["a.txt": "1", "sub/.git": "gitdir: ../.git/modules/sub"])
+        #expect(place.rules().refusals(for: Inventory.look(at: module)).contains(.sharedRepository))
+    }
+
     @Test func secretsAreNoticedEverywhere() throws {
         let inBuild = try place.folder("in-build", files: ["main.swift": "1", "dist/.env": "KEY=1"])
         #expect(Inventory.look(at: inBuild).hasSecrets)
