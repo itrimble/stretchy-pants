@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+DerivedData/
+*.app
+*.dmg
+*.gguf
+.DS_Store
+.env
+.env.*
+/local/
+/out/

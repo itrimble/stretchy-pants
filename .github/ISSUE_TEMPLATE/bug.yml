@@ -1,0 +1,18 @@
+name: Bug
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: input
+    attributes: { label: The exact command or click }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Date and macOS version }
+    validations: { required: true }
+  - type: markdown
+    attributes: { value: "Please leave out private folder names." }
