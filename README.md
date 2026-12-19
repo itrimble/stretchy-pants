@@ -8,6 +8,9 @@ AI coding tools make it easy to start ten projects a week. Your Mac's disk is th
 
 Stretchy Pants is a Mac menu bar app for people who don't have time for any of that. You give it a free-space limit and a drive. When your disk drops below the limit, it finds projects you've stopped using and moves them to the drive. When you want one back, you click **Bring back**.
 
+<p align="center"><img src="brand/window.png" width="440" alt="The Stretchy Pants window. 45.28 GB is free, just under a 46 GB limit. Four projects could go to the drive: space-llama, recipe-robot, haunted-toaster and todo-app-number-9. Each shows how much it frees, when it was last touched, and Move and Keep buttons."></p>
+<p align="center"><i>The app with made-up projects on a test Mac, captured on 18 December 2026. Nothing moves until you click Move, unless you tick the box at the bottom.</i></p>
+
 ## How it's meant to work
 
 1. **It looks.** Every 15 minutes it checks your free space. If there's enough, it does nothing.
@@ -58,7 +61,7 @@ swift test
 bash scripts/make-app.sh     # makes out/Stretchy Pants.app
 ```
 
-`scripts/dummy-data.sh` fills a test virtual machine with made-up projects. It refuses to run on a real Mac.
+`scripts/dummy-data.sh` fills a test virtual machine with made-up projects. It refuses to run on a real Mac. `scripts/window-check.sh` then opens the app there, clicks **Move** and **Bring back**, and checks the project comes back identical. GitHub runs it on every pull request.
 
 ## Credits
 
