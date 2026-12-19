@@ -52,7 +52,7 @@ struct Panel: View {
                 Text(plan.neededBytes > 0 ? "Nothing is safe to move right now." : "Plenty of room. Nothing to do.")
             } else {
                 Text("Could go to the drive").font(.headline)
-                ScrollView { VStack(spacing: 10) { ForEach(plan.moves) { row($0) } } }.frame(maxHeight: 250)
+                ScrollView { VStack(spacing: 10) { ForEach(plan.moves) { row($0) } } }.asTallAsNeeded(upTo: 250)
                 if plan.fallsShort { Text("That still won't reach your goal. You'd have to pick something yourself.").font(.callout) }
             }
             if !plan.kept.isEmpty {
@@ -66,7 +66,7 @@ struct Panel: View {
                                 }.frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                    }.frame(maxHeight: 180)
+                    }.asTallAsNeeded(upTo: 180)
                 }
             }
         } else if model.busy == nil {
@@ -114,6 +114,11 @@ struct Panel: View {
             Button("Quit") { NSApp.terminate(nil) }
         }
     }
+}
+
+private extension View {
+    /// The window takes its size from its content, and a scroll view left alone there shrinks to nothing.
+    func asTallAsNeeded(upTo limit: CGFloat) -> some View { frame(maxHeight: limit).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// The disk as a waistband: yellow is full, and it stretches. The words say the same thing.

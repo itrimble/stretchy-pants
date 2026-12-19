@@ -13,9 +13,9 @@ on run argv
     set target to missing value
     repeat with e in (entire contents of window 1)
       set bits to {}
-      set kind to ""
+      set theRole to ""
       try
-        set kind to role of e
+        set theRole to role of e
       end try
       try
         set end of bits to (name of e) as text
@@ -27,11 +27,19 @@ on run argv
         set end of bits to (value of e) as text
       end try
       set AppleScript's text item delimiters to " / "
-      set found to found & kind & ": " & (bits as text) & linefeed
-      if verb is "press" and target is missing value and kind is "AXButton" and bits contains wanted then set target to contents of e
-      if verb is "unfold" and kind is "AXDisclosureTriangle" then set target to contents of e
+      set found to found & theRole & ": " & (bits as text) & linefeed
+      if verb is "press" and target is missing value and theRole is "AXButton" and bits contains wanted then set target to contents of e
+      if verb is "unfold" and theRole is "AXDisclosureTriangle" then set target to contents of e
     end repeat
     if verb is "read" then return found
+    if verb is "listheight" then
+      repeat with e in (entire contents of window 1)
+        try
+          if role of e is "AXScrollArea" then return (item 2 of (get size of e)) as integer
+        end try
+      end repeat
+      return 0
+    end if
     if target is missing value then error "no " & wanted & " in:" & linefeed & found
     perform action "AXPress" of target
   end tell
@@ -47,7 +55,16 @@ S
 swiftc -o out/window-id out/window-id.swift
 ui() { osascript out/ui.applescript "$@"; }
 stop() { echo "FAIL  $1"; ui read x; screencapture -x "$shots/failed.png"; exit 1; }
-until_shows() { for _ in $(seq 1 120); do ui read x 2>/dev/null | grep -q "$1" && return; sleep 0.5; done; stop "never showed: $1"; }
+until_shows() {
+  local text misses=0
+  for _ in $(seq 1 120); do
+    if text=$(ui read x 2>/dev/null); then misses=0; else misses=$((misses + 1)); fi
+    grep -q "$1" <<<"$text" && return
+    [ $misses -lt 20 ] || stop "can't read the window"
+    sleep 0.5
+  done
+  stop "never showed: $1"
+}
 snap() { screencapture -x -o -l "$(out/window-id)" "$shots/$1.png" || stop "no picture of $1"; }
 print_of() { (cd "$1" && { find . -type f -exec shasum -a 256 {} +; find . -mindepth 1 -exec stat -f '%Sp %m %z %N' {} +; } | sort | shasum); }
 
@@ -57,6 +74,7 @@ out/stretchy setup --watch "$code" --to "/Volumes/Big Drive" --floor $((free + 1
 before=$(print_of "$code/space-llama")
 open "out/Stretchy Pants.app"
 until_shows "Could go to the drive"; snap 1-suggestions
+tall=$(ui listheight x); [ "${tall:-0}" -ge 50 ] || stop "the list of projects is only ${tall:-0} points tall"; echo "PASS  The list can be seen"
 ui press Move || stop "couldn't press Move"
 until_shows "space-llama is on the drive"; snap 2-moved
 [ ! -e "$code/space-llama" ] || stop "the original is still there"; echo "PASS  Move"
